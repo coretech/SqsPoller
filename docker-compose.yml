@@ -1,30 +1,25 @@
 version: '3.7'
 
 services:
-  localstack:
-    image: localstack/localstack:0.14.1
-    container_name: sqs-poller-locastack-aws
+  floci:
+    image: floci/floci:2.6.0-compat
+    container_name: sqs-poller-floci-aws
     healthcheck:
-      test:
-        - CMD
-        - bash
-        - -c
-        - awslocal sqs get-queue-url --queue-name ThirdSqsPollerQueue
+      test: [ "CMD-SHELL", "curl -sf http://127.0.0.1:4566/_floci/init | grep -q '\"ready\": *true' || exit 1" ]
       interval: 1s
       timeout: 10s
       retries: 5
       start_period: 60s
     environment:
-      - SERVICES=sqs,sns
       - AWS_ACCESS_KEY_ID=1
       - AWS_SECRET_ACCESS_KEY=1
       - AWS_DEFAULT_REGION=us-east-1
-      - DATA_DIR=/tmp/localstack/data
-      - LEGACY_PERSISTENCE=0
-      - LS_LOG=error
+      - FLOCI_HOSTNAME=floci
+      - FLOCI_INIT_HOOKS_SHELL_EXECUTABLE=/bin/bash
+      - FLOCI_INIT_HOOKS_TIMEOUT_SECONDS=120
     ports:
       - 4566:4566
     extra_hosts:
       - host.docker.internal:host-gateway
-    volumes: 
-      - ./build/localstack-init:/docker-entrypoint-initaws.d
+    volumes:
+      - ./build/floci-init:/etc/floci/init/ready.d
