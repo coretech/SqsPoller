@@ -34,6 +34,12 @@ namespace SqsPoller
             if (config.MessageProcessingAbandonGracePeriod < TimeSpan.Zero)
                 throw new ArgumentOutOfRangeException(nameof(config), config.MessageProcessingAbandonGracePeriod,
                     "SqsPollerConfig.MessageProcessingAbandonGracePeriod must not be negative.");
+            // CancelAfter and Task.Delay accept at most int.MaxValue ms (about 24.8 days). A larger
+            // value would throw for every message, so no message would ever be processed.
+            if (config.MessageProcessingTimeout is { } t
+                && t.TotalMilliseconds + config.MessageProcessingAbandonGracePeriod.TotalMilliseconds > int.MaxValue)
+                throw new ArgumentOutOfRangeException(nameof(config), t,
+                    "SqsPollerConfig.MessageProcessingTimeout plus MessageProcessingAbandonGracePeriod must not exceed int.MaxValue milliseconds (about 24.8 days).");
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)

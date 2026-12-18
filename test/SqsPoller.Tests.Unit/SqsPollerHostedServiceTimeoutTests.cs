@@ -249,6 +249,34 @@ public class SqsPollerHostedServiceTimeoutTests
             Substitute.For<ILogger<SqsPollerHostedService>>()));
     }
 
+    [Fact]
+    public void Constructor_TimeoutPlusGraceAboveTimerLimit_Throws()
+    {
+        var config = new SqsPollerConfig
+        {
+            MessageProcessingTimeout = TimeSpan.FromMilliseconds(int.MaxValue),
+            MessageProcessingAbandonGracePeriod = TimeSpan.FromSeconds(1)
+        };
+
+        Should.Throw<ArgumentOutOfRangeException>(() => new SqsPollerHostedService(
+            Substitute.For<IAmazonSQS>(), config, Substitute.For<IConsumerResolver>(),
+            Substitute.For<ILogger<SqsPollerHostedService>>()));
+    }
+
+    [Fact]
+    public void Constructor_NegativeGracePeriod_Throws()
+    {
+        var config = new SqsPollerConfig
+        {
+            MessageProcessingTimeout = TimeSpan.FromSeconds(1),
+            MessageProcessingAbandonGracePeriod = TimeSpan.FromMilliseconds(-1)
+        };
+
+        Should.Throw<ArgumentOutOfRangeException>(() => new SqsPollerHostedService(
+            Substitute.For<IAmazonSQS>(), config, Substitute.For<IConsumerResolver>(),
+            Substitute.For<ILogger<SqsPollerHostedService>>()));
+    }
+
     private static SqsPollerConfig TimeoutConfig() => new SqsPollerConfig
     {
         MessageProcessingTimeout = Timeout,
