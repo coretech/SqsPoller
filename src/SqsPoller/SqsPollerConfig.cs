@@ -71,29 +71,14 @@ namespace SqsPoller
         public int MaxNumberOfParallelism { get; set; } = 100;
 
         /// <summary>
-        /// (Optional) Gets and sets the per-message processing budget (default null, no limit).
-        /// <para>
-        /// When set, the consumer receives a cancellation token that fires after this time. A
-        /// message whose consumer does not finish in time is NOT deleted, so SQS redelivers it
-        /// once its visibility timeout expires, and its concurrency slot is released.
-        /// </para>
-        /// <para>
-        /// Set it below the queue's visibility timeout. Otherwise SQS makes the message visible
-        /// again while the first attempt is still running, and a second consumer picks it up.
-        /// </para>
-        /// <para>
-        /// A consumer that ignores the token is stopped being awaited after this timeout plus
-        /// <see cref="MessageProcessingAbandonGracePeriod"/>. It keeps running in the
-        /// background, but no longer occupies a slot. Consumers must be idempotent: an abandoned
-        /// consumer can still finish its work after the message has been redelivered.
-        /// </para>
+        /// (Optional) Per-message processing timeout (default null, no limit). On timeout the message
+        /// is not deleted (SQS redelivers it) and its slot is released. Keep it below the queue's
+        /// visibility timeout. Consumers must be idempotent: one that ignores the token keeps running.
         /// </summary>
         public TimeSpan? MessageProcessingTimeout { get; set; }
 
         /// <summary>
-        /// Gets and sets how long to wait, after <see cref="MessageProcessingTimeout"/> has fired,
-        /// for a consumer to honour its cancellation token before it is abandoned (default 5 seconds).
-        /// Only used when <see cref="MessageProcessingTimeout"/> is set.
+        /// How long to wait after <see cref="MessageProcessingTimeout"/> before abandoning a consumer (default 5 s).
         /// </summary>
         public TimeSpan MessageProcessingAbandonGracePeriod { get; set; } = TimeSpan.FromSeconds(5);
 
@@ -109,12 +94,9 @@ namespace SqsPoller
         public Action<Exception, string>? OnHandleMessageException { get; set; }
 
         /// <summary>
-        /// (Optional) A callback invoked when a message exceeds <see cref="MessageProcessingTimeout"/>,
-        /// for example to count timeouts in a metric. The timeout is always logged at Error level as well.
-        /// It is not invoked when the host is shutting down.
+        /// (Optional) Called on <see cref="MessageProcessingTimeout"/>, not on shutdown.
         /// </summary>
-        /// <returns>A callback with the messageId and whether the consumer was abandoned
-        /// (it ignored the cancellation token and was still running after the grace period)</returns>
+        /// <returns>A callback with the messageId and whether the consumer was abandoned</returns>
         public Action<string, bool>? OnHandleMessageTimeout { get; set; }
         
         /// <summary>

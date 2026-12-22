@@ -34,8 +34,7 @@ namespace SqsPoller
             if (config.MessageProcessingAbandonGracePeriod < TimeSpan.Zero)
                 throw new ArgumentOutOfRangeException(nameof(config), config.MessageProcessingAbandonGracePeriod,
                     "SqsPollerConfig.MessageProcessingAbandonGracePeriod must not be negative.");
-            // CancelAfter and Task.Delay accept at most int.MaxValue ms (about 24.8 days). A larger
-            // value would throw for every message, so no message would ever be processed.
+            // CancelAfter and Task.Delay accept at most int.MaxValue ms.
             if (config.MessageProcessingTimeout is { } t
                 && t.TotalMilliseconds + config.MessageProcessingAbandonGracePeriod.TotalMilliseconds > int.MaxValue)
                 throw new ArgumentOutOfRangeException(nameof(config), t,
@@ -91,7 +90,7 @@ namespace SqsPoller
                 if (_config.MessageProcessingTimeout is { } timeout)
                 {
                     if (!await ResolveWithTimeout(message, timeout, cancellationToken))
-                        return; // Not deleted: SQS redelivers it after the visibility timeout.
+                        return; // Not deleted: SQS redelivers it.
                 }
                 else
                 {
@@ -121,18 +120,14 @@ namespace SqsPoller
         }
 
         /// <summary>
-        /// Runs the consumer under a token that fires after <paramref name="timeout"/> or on shutdown.
-        /// Returns true when the consumer completed and the message may be deleted, false when it
-        /// timed out or was abandoned. Other consumer exceptions, including cancellation on shutdown,
-        /// propagate to the caller exactly as without a timeout.
+        /// Returns true if the consumer completed, false on timeout. Other exceptions propagate as before.
         /// </summary>
         private async Task<bool> ResolveWithTimeout(Message message, TimeSpan timeout, CancellationToken stoppingToken)
         {
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
             timeoutCts.CancelAfter(timeout);
 
-            // Task.Run: a consumer that blocks synchronously before its first await would otherwise
-            // block this method, and the deadline below could never be observed.
+            // Task.Run: a consumer that blocks before its first await must not block the deadline.
             var consumerTask = Task.Run(() => _consumerResolver.Resolve(message, timeoutCts.Token));
 
             using var deadlineCts = new CancellationTokenSource();
@@ -145,8 +140,7 @@ namespace SqsPoller
                     await consumerTask;
                     return true;
                 }
-                // Shutdown wins: once the stopping token has fired, the exception propagates to
-                // HandleMessage's exception handler and is not reported as a timeout.
+                // On shutdown the exception goes to the regular handler, not reported as a timeout.
                 catch (Exception e) when (timeoutCts.IsCancellationRequested && !stoppingToken.IsCancellationRequested)
                 {
                     ReportTimeout(message, timeout, abandoned: false, e);
@@ -154,9 +148,7 @@ namespace SqsPoller
                 }
             }
 
-            // The consumer ignored its token for the whole grace period. Stop awaiting it so the
-            // semaphore slot is released. It keeps running; observe its eventual exception so it
-            // does not surface as an unobserved task exception.
+            // Consumer ignored its token: release the slot and observe its later exception.
             timeoutCts.Cancel();
             _ = consumerTask.ContinueWith(
                 t => _logger.LogDebug(t.Exception, "Abandoned consumer of message {message_id} failed", message.MessageId),
