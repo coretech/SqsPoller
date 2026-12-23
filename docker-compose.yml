@@ -2,7 +2,7 @@ version: '3.7'
 
 services:
   floci:
-    image: floci/floci:2.6.0-compat
+    image: floci/floci:2.6.0-compat@sha256:fe5679d0dbc263b0084954366a59a05dbb59757b0b36f89c936d9e72f3cd2f9e
     container_name: sqs-poller-floci-aws
     healthcheck:
       test: [ "CMD-SHELL", "curl -sf http://127.0.0.1:4566/_floci/init | grep -q '\"ready\": *true' || exit 1" ]
