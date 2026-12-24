@@ -71,6 +71,18 @@ namespace SqsPoller
         public int MaxNumberOfParallelism { get; set; } = 100;
 
         /// <summary>
+        /// (Optional) Per-message processing timeout (default null, no limit). On timeout the message
+        /// is not deleted (SQS redelivers it) and its slot is released. Keep it below the queue's
+        /// visibility timeout. Consumers must be idempotent: one that ignores the token keeps running.
+        /// </summary>
+        public TimeSpan? MessageProcessingTimeout { get; set; }
+
+        /// <summary>
+        /// How long to wait after <see cref="MessageProcessingTimeout"/> before abandoning a consumer (default 5 s).
+        /// </summary>
+        public TimeSpan MessageProcessingAbandonGracePeriod { get; set; } = TimeSpan.FromSeconds(5);
+
+        /// <summary>
         /// Gets and sets a log level for default log messages when an exception is caught
         /// </summary>
         public LogLevel ExceptionDefaultMessageLogLevel { get; set; } = LogLevel.Error;
@@ -80,6 +92,12 @@ namespace SqsPoller
         /// </summary>
         /// <returns>A callback with an exception and messageId</returns>
         public Action<Exception, string>? OnHandleMessageException { get; set; }
+
+        /// <summary>
+        /// (Optional) Called on <see cref="MessageProcessingTimeout"/>, not on shutdown.
+        /// </summary>
+        /// <returns>A callback with the messageId and whether the consumer was abandoned</returns>
+        public Action<string, bool>? OnHandleMessageTimeout { get; set; }
         
         /// <summary>
         /// (Optional) A custom exception handler that overrides DeleteMessage default exception handler.
